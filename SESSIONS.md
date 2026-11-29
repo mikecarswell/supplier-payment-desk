@@ -6,7 +6,7 @@ Chronological record of work sessions on this project. Newest first. Each entry 
 
 ## 2026-11-24: Build, eval, deploy and harden the supplier payment inquiry agent
 
-**Outcome:** Shipped live at https://supplier-payment-desk.vercel.app with Supabase sign-in. Mid-task: company/supplier policies are built and tested but **not yet committed or deployed**; a full 58-case eval run was in progress when this was logged.
+**Outcome:** Shipped live at https://supplier-payment-desk.vercel.app with Supabase sign-in and company/supplier policies (deployed and verified live). Latest 58-case scorecard committed: v1 82.8% / 8 violation cases, v2 prompt-only 94.8% / 1, v2 100% / 0.
 
 **Key decisions**
 - Next.js + TypeScript on Vercel, Claude Opus 5.5 via a hand-written Messages API tool loop (not Managed Agents): owning the loop is the interview story, and the eval runner calls the same code in-process.
@@ -26,11 +26,10 @@ Chronological record of work sessions on this project. Newest first. Each entry 
 - `README.md`, `SCORECARD.md`, project summary Claude doc (https://claude.ai/artifact/92cyhwAZjaWUkucvmjqnyV, now with a Production readiness table).
 
 **Open questions / next steps**
-- Me: when the background eval finishes, run `npm run scorecard`, commit the policy work, push, verify `lookup_policy` on the live site.
 - Michael: decide on the read-only lockdown (replace service-key use in the v2 agent with two narrow DB functions; recommended keeping the one "log a case" write).
 - Michael: rotate secrets that were pasted in chat (Anthropic key, Supabase secret key, DB password); update Vercel env + `.env.local`, redeploy.
 - Michael: test email sign-in (Supabase built-in email = 2/hour; last sends ~02:38 UTC). Optional: Gmail SMTP to lift the limit and allow template edits.
-- Last committed scorecard (50 cases): v1 72%, v2-prompt-only 98%, v2 100%; 0 violations for v2. Scores vary a few points between runs.
+- Scores vary several points between runs. The judge was calibrated three times, each for an inspected false positive (date-string leak check, naming Meridian, facts from the agent's own instructions / reasonable inferences). v1 rising from ~72% to ~83% is partly that calibration.
 
 **Resume context**
 - `.env.local` holds `ANTHROPIC_API_KEY`, Supabase URL/publishable/secret keys, `DATABASE_URL` (session pooler), `ADMIN_EMAILS`. `evals/env.ts` loads it with override because the shell has an old, credit-less `ANTHROPIC_API_KEY`; `.claude/launch.json` runs dev with that var unset for the same reason.
