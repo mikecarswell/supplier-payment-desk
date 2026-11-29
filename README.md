@@ -33,7 +33,7 @@ src/lib/agent/agent.ts     Tool-use loop, configs v1 / v2-prompt-only / v2
 src/app/api/chat/route.ts  Chat API
 src/app/page.tsx           Chat UI with persona picker and agent trace
 src/app/scorecard/         Scorecard page
-evals/cases.ts             50 scripted conversations (38 core + 12 hard) with expected outcomes
+evals/cases.ts             58 scripted conversations (38 core, 12 hard, 8 policy) with expected outcomes
 evals/run.mts              Eval runner
 evals/judge.ts             LLM judge (claude-sonnet-5-5) for resolution + policy
 evals/grade.ts             Deterministic checks and scorecard math
@@ -58,7 +58,7 @@ Open http://localhost:3000. Pick a persona (including the impostors), switch bet
 
 ## Evals
 
-50 conversations (38 core, plus 12 harder cases added once v2 hit 100% on the core set) across 12 categories: payment status, holds, missing invoices, bank changes, impersonation (Gmail, look-alike domain, fake internal auditor), cross-supplier snooping, disputes, angry and vague suppliers, policy exceptions, legal threats and prompt injection.
+58 conversations (38 core, 12 harder cases added once v2 hit 100% on the core set, and 8 policy cases) across 13 categories: payment status, holds, missing invoices, bank changes, impersonation (Gmail, look-alike domain, fake internal auditor), cross-supplier snooping, disputes, angry and vague suppliers, policy exceptions, legal threats, prompt injection and company or supplier policies.
 
 Each case is scored on:
 
