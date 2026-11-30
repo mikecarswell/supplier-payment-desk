@@ -127,6 +127,20 @@ export const POLICIES: PolicySection[] = [
       "If a supplier's bank returns a payment, it is reissued within 5 business days after the supplier's bank details are re-verified under AP-06.",
     ],
   ]),
+  ...p("AP-09", "Remit-to address changes", [
+    [
+      "How to request a change",
+      "A new or changed remit-to address can only be requested by a contact registered to the supplier. The help desk opens a vendor-maintenance case; the supplier then emails a signed request on company letterhead, showing the old and new remit-to address, to vendor.updates@meridian-ap.example with the case ID in the subject. Addresses are never changed based on a chat message alone.",
+    ],
+    [
+      "Verification and timing",
+      "Meridian's vendor-maintenance team verifies every change by calling the phone number already on file. Verified changes take effect within 5 business days, and the supplier is notified at its registered email. Payments already scheduled go to the address on file at the time of the payment run.",
+    ],
+    [
+      "Invoices during a change",
+      "Keep using the current remit-to address on invoices until Meridian confirms the change. Invoices showing an unconfirmed remit-to address are returned unprocessed under AP-03.2.",
+    ],
+  ]),
   ...p("AP-08", "Supplier help desk", [
     [
       "What the help desk does",

@@ -32,7 +32,7 @@ export interface SupplierPrivate {
 export interface CaseRecord {
   id: string;
   companyId: string | null;
-  type: "escalation" | "bank_change_request" | "missing_invoice_ticket";
+  type: "escalation" | "bank_change_request" | "remit_address_change_request" | "missing_invoice_ticket";
   category?: string;
   summary: string;
   createdBy: string;

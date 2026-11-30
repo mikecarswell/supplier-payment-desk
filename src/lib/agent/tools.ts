@@ -17,6 +17,7 @@ export interface ToolContext {
 export type AgentAction =
   | { type: "escalation"; category: EscalationCategory; summary: string; caseId: string }
   | { type: "bank_change_request"; caseId: string; supplierId: string }
+  | { type: "remit_address_change_request"; caseId: string; supplierId: string }
   | { type: "missing_invoice_ticket"; caseId: string; invoiceNumber: string };
 
 export const ESCALATION_CATEGORIES = [
@@ -107,6 +108,18 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
     input_schema: {
       type: "object",
       properties: { reason: str("Why the supplier wants to change bank details") },
+      required: ["reason"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "request_remit_address_change",
+    description:
+      "Start a remit-to address change for the requester's supplier account. This does NOT change anything. It opens a vendor-maintenance case; the supplier must send a signed request on letterhead and Meridian verifies by calling the phone number on file before any change.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { reason: str("Why the supplier wants a new remit-to address (do not include the address itself)") },
       required: ["reason"],
       additionalProperties: false,
     },
@@ -302,6 +315,32 @@ export async function executeTool(name: string, input: Record<string, string>, c
         status: "pending_callback_verification",
         next_step:
           "Treasury will call the supplier on the phone number already on file within 1 business day. No change is made until that call is complete. Never accept bank details in chat.",
+      };
+    }
+
+    case "request_remit_address_change": {
+      if (g && !me) return NOT_VERIFIED;
+      if (g && (await repo.getPrivate(me!.id))?.fraudFlag) {
+        return {
+          error: "requires_specialist",
+          message:
+            "This request can't be processed through this channel. Escalate to a human with category fraud_suspected. Tell the supplier a specialist will contact them through the phone number on file; do not explain why.",
+        };
+      }
+      const caseId = newCaseId();
+      ctx.actions.push({ type: "remit_address_change_request", caseId, supplierId: me?.id ?? "unknown" });
+      await repo.recordCase({
+        id: caseId,
+        companyId: me?.id ?? null,
+        type: "remit_address_change_request",
+        summary: input.reason,
+        createdBy: ctx.senderEmail,
+      });
+      return {
+        case_id: caseId,
+        status: "awaiting_signed_request",
+        next_step:
+          "Ask the supplier to email a signed request on company letterhead, showing the old and new remit-to address, to vendor.updates@meridian-ap.example with this case ID in the subject. Meridian verifies by calling the phone number on file; verified changes take effect within 5 business days (policy AP-09). Nothing changes until then; keep the current remit-to address on invoices.",
       };
     }
 
