@@ -125,9 +125,16 @@ export default function Home() {
             invoice and PO database.
           </p>
         </div>
-        <Link href="/scorecard" className="text-sm font-medium text-indigo-700 underline">
-          View eval scorecard
-        </Link>
+        <div className="flex gap-4">
+          {(!me.authEnabled || me.session?.isAdmin) && (
+            <Link href="/intake" className="text-sm font-medium text-indigo-700 underline">
+              Vendor intake desk
+            </Link>
+          )}
+          <Link href="/scorecard" className="text-sm font-medium text-indigo-700 underline">
+            View eval scorecard
+          </Link>
+        </div>
       </header>
 
       <section className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
