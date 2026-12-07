@@ -1,4 +1,4 @@
-# Supplier Payment Desk
+# Supplier Help Portal
 
 An AI agent that handles the "where's my payment?" questions AP teams get buried in. Suppliers chat with it; it looks up invoices, POs and payments in a mock AP system, resolves routine questions, and hands off to a human when policy says so.
 

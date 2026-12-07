@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Supplier Payment Desk",
+  title: "Supplier Help Portal",
   description: "AI agent that answers supplier invoice and payment questions for an AP team, with evals.",
 };
 

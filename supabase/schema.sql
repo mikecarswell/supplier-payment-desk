@@ -1,4 +1,4 @@
--- Supplier Payment Desk schema. Safe to re-run: drops and recreates the app tables.
+-- Supplier Help Portal schema. Safe to re-run: drops and recreates the app tables.
 -- Security model:
 --   * Supplier users sign in with Supabase Auth (email one-time code).
 --   * company_users maps each email to exactly one supplier company.

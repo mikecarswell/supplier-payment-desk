@@ -119,7 +119,7 @@ export default function Home() {
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-4 px-4 py-6 text-slate-900">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Supplier Payment Desk</h1>
+          <h1 className="text-2xl font-semibold">Supplier Help Portal</h1>
           <p className="text-sm text-slate-600">
             An AI agent that answers &ldquo;where&rsquo;s my payment?&rdquo; for Meridian Foods&rsquo; AP team, using a mock
             invoice and PO database.
