@@ -4,6 +4,7 @@ import { BUYER_NAME, suppliers, type Supplier } from "@/lib/agent/data";
 import { VENDOR_INBOX } from "./emails";
 import {
   BANK_FIELDS,
+  LOW_RISK_FIELDS,
   type Check,
   type DraftRecord,
   type FieldChange,
@@ -204,10 +205,30 @@ function vendorUpdate(email: InboundEmail, x: Extraction): Omit<IntakeResult, "u
   if (!changes.length) checks.push({ level: "warn", text: "No specific field changes found in the email." });
   addConcerns(checks, x.concerns);
 
+  // Auto-apply only contact details, only from a registered sender, and only when the
+  // agent saw no red flags in the wording. Everything else waits for AP.
+  const autoApply =
+    !hold && changes.length > 0 && changes.every((c) => LOW_RISK_FIELDS.includes(c.field)) && x.concerns.length === 0;
+  if (autoApply)
+    checks.push({ level: "ok", text: "Contact-only change from a registered sender: applied to the vendor record automatically." });
+  else if (!hold && !callbackNeeded && changes.length)
+    checks.push({
+      level: "warn",
+      text: changes.some((c) => !LOW_RISK_FIELDS.includes(c.field))
+        ? "Includes a change AP must approve (terms or payment method)."
+        : "Agent flagged the wording, so AP must approve.",
+    });
+
   const draft: DraftRecord = {
     draftId: draftId(),
     kind: "vendor_update",
-    status: hold ? "on_hold" : callbackNeeded ? "awaiting_callback" : "ready_for_review",
+    status: hold
+      ? "on_hold"
+      : callbackNeeded
+        ? "awaiting_callback"
+        : autoApply
+          ? "auto_applied"
+          : "ready_for_review",
     vendorId: vendor?.id,
     vendorName: vendor?.name ?? x.vendor_name,
     fields: mask(f),
@@ -221,40 +242,51 @@ function vendorUpdate(email: InboundEmail, x: Extraction): Omit<IntakeResult, "u
 
 // ---------- helpers ----------
 
+// Mock vendor master fields that the shared AP data does not hold.
+const EXTRA: Record<string, { remitAddress: string; taxId: string; routingLast4: string }> = {
+  "SUP-1001": { remitAddress: "PO Box 4410, Chicago, IL 60680", taxId: "36-4821190", routingLast4: "0021" },
+  "SUP-1002": { remitAddress: "880 Freight Way, Dallas, TX 75207", taxId: "75-3310482", routingLast4: "0389" },
+  "SUP-1003": { remitAddress: "212 Alder St, Portland, OR 97204", taxId: "93-1187725", routingLast4: "0314" },
+  "SUP-1004": { remitAddress: "55 Fenway Park Dr, Boston, MA 02215", taxId: "04-2256613", routingLast4: "0138" },
+  "SUP-1005": { remitAddress: "1730 Wazee St, Denver, CO 80202", taxId: "84-1923376", routingLast4: "0062" },
+};
+
 export function vendorMaster(): VendorView[] {
   return suppliers.map((s) => ({
     id: s.id,
-    name: s.name,
-    contactEmails: s.contacts.map((c) => c.email),
-    phoneOnFile: s.phoneOnFile,
-    bankName: s.bankName,
-    accountLast4: s.bankAccountNumber.slice(-4),
-    paymentTerms: s.paymentTerms,
-    paymentMethod: s.paymentMethod,
     fraudWatch: s.fraudFlag,
+    callbackPhone: s.phoneOnFile,
+    record: Object.fromEntries(
+      (["legalName", "taxId", "remitAddress", "contactName", "contactEmail", "contactPhone", "paymentTerms", "paymentMethod", "bankName", "routingNumber", "accountNumber"] as const).map((k) => [k, currentValue(s, k)]),
+    ) as VendorFields,
   }));
 }
 
 function currentValue(s: Supplier, field: keyof VendorFields): string | undefined {
+  const extra = EXTRA[s.id];
   switch (field) {
     case "legalName":
       return s.name;
+    case "taxId":
+      return extra ? maskValue("taxId", extra.taxId) : undefined;
+    case "remitAddress":
+      return extra?.remitAddress;
     case "contactEmail":
       return s.contacts[0]?.email;
     case "contactName":
       return s.contacts[0]?.name;
     case "contactPhone":
-      return s.phoneOnFile;
+      return s.phoneOnFile; // AR contact phone starts as the main number; the callback phone is kept separately
     case "paymentTerms":
       return s.paymentTerms;
     case "paymentMethod":
       return s.paymentMethod;
     case "bankName":
       return s.bankName;
+    case "routingNumber":
+      return extra ? `•••••${extra.routingLast4}` : undefined;
     case "accountNumber":
       return `••••${s.bankAccountNumber.slice(-4)}`;
-    default:
-      return undefined; // not held in the mock vendor master
   }
 }
 

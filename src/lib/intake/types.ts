@@ -40,6 +40,8 @@ export const FIELD_LABELS: Record<keyof VendorFields, string> = {
 };
 
 export const BANK_FIELDS: (keyof VendorFields)[] = ["bankName", "routingNumber", "accountNumber"];
+// Changes the agent may apply on its own when the sender is registered and nothing looks off.
+export const LOW_RISK_FIELDS: (keyof VendorFields)[] = ["contactName", "contactEmail", "contactPhone"];
 
 export interface FieldChange {
   field: keyof VendorFields;
@@ -53,19 +55,15 @@ export interface Check {
   text: string;
 }
 
+// One vendor master record as the mock ERP shows it. Sensitive values arrive masked.
 export interface VendorView {
   id: string;
-  name: string;
-  contactEmails: string[];
-  phoneOnFile: string;
-  bankName: string;
-  accountLast4: string;
-  paymentTerms: string;
-  paymentMethod: string;
   fraudWatch: boolean;
+  record: VendorFields;
+  callbackPhone: string; // verified phone AP calls to confirm changes: never changed from an email
 }
 
-export type DraftStatus = "ready_for_review" | "awaiting_callback" | "on_hold";
+export type DraftStatus = "auto_applied" | "ready_for_review" | "awaiting_callback" | "on_hold";
 
 export interface DraftRecord {
   draftId: string;

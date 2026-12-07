@@ -9,6 +9,7 @@ import {
   type Check,
   type DraftRecord,
   type DraftStatus,
+  type FieldChange,
   type InboundEmail,
   type IntakeResult,
   type VendorFields,
@@ -30,6 +31,7 @@ interface InboxItem {
 type ReviewState = DraftStatus | "approved" | "rejected";
 
 const STATUS: Record<ReviewState, { label: string; cls: string }> = {
+  auto_applied: { label: "Applied automatically", cls: "bg-emerald-100 text-emerald-900" },
   ready_for_review: { label: "Draft: ready for review", cls: "bg-sky-100 text-sky-900" },
   awaiting_callback: { label: "Draft: awaiting callback", cls: "bg-amber-100 text-amber-900" },
   on_hold: { label: "Draft: on hold", cls: "bg-rose-100 text-rose-900" },
@@ -49,6 +51,13 @@ const CHECK_ICON: Record<Check["level"], { icon: string; cls: string }> = {
   block: { icon: "✕", cls: "text-rose-700" },
 };
 
+interface LogEntry {
+  at: string;
+  how: "auto" | "approved";
+  subject: string;
+  changes: FieldChange[];
+}
+
 const initialInbox = (): InboxItem[] =>
   SAMPLE_EMAILS.slice(0, INITIAL_INBOX_COUNT)
     .reverse() // newest first, like a mail client
@@ -64,7 +73,9 @@ export default function IntakePage() {
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<string>(SAMPLE_EMAILS[0].id);
   const [review, setReview] = useState<Record<string, ReviewState>>({});
-  const [created, setCreated] = useState<{ id: string; name: string; from: string }[]>([]);
+  const [history, setHistory] = useState<Record<string, LogEntry[]>>({});
+  const [recordId, setRecordId] = useState("SUP-1001"); // vendor shown in the record view
+  const [highlight, setHighlight] = useState<{ id: string; fields: (keyof VendorFields)[] } | null>(null);
   const [composing, setComposing] = useState(false);
   const busy = useRef(false);
 
@@ -79,12 +90,38 @@ export default function IntakePage() {
       .catch(() => setMe({ authEnabled: false, session: null }));
   }, [router]);
 
-  useEffect(() => {
-    if (!me) return;
+  const loadVendors = useCallback(() => {
     fetch("/api/intake", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setVendors(d.vendors ?? []));
-  }, [me]);
+  }, []);
+  useEffect(() => {
+    if (me) loadVendors();
+  }, [me, loadVendors]);
+
+  // Writes a draft's changes into the mock vendor master and logs who changed what.
+  const applyDraft = useCallback((draft: DraftRecord, how: LogEntry["how"], subject: string) => {
+    if (draft.kind === "new_vendor") {
+      const id = `SUP-${Date.now().toString().slice(-4)}`;
+      setVendors((v) => [...v, { id, fraudWatch: false, callbackPhone: "Not yet verified", record: draft.fields }]);
+      setHistory((h) => ({ ...h, [id]: [{ at: timeNow(), how, subject, changes: [] }] }));
+      setRecordId(id);
+      return;
+    }
+    const vendorId = draft.vendorId;
+    if (!vendorId) return;
+    setVendors((list) =>
+      list.map((v) => {
+        if (v.id !== vendorId) return v;
+        const record = { ...v.record };
+        for (const c of draft.changes) record[c.field] = c.to;
+        return { ...v, record };
+      }),
+    );
+    setHistory((h) => ({ ...h, [vendorId]: [{ at: timeNow(), how, subject, changes: draft.changes }, ...(h[vendorId] ?? [])] }));
+    setRecordId(vendorId);
+    setHighlight({ id: vendorId, fields: draft.changes.map((c) => c.field) });
+  }, []);
 
   const processNext = useCallback(async (items: InboxItem[]) => {
     if (busy.current) return;
@@ -102,14 +139,17 @@ export default function IntakePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Request failed");
-      setInbox((l) => l.map((i) => (i.email.id === id ? { ...i, state: "done", result: data as IntakeResult } : i)));
+      const result = data as IntakeResult;
+      setInbox((l) => l.map((i) => (i.email.id === id ? { ...i, state: "done", result } : i)));
+      if (result.draft?.vendorId) setRecordId(result.draft.vendorId); // show the record the email is about
+      if (result.draft?.status === "auto_applied") applyDraft(result.draft, "auto", item.email.subject);
     } catch (e) {
       const error = e instanceof Error ? e.message : "Request failed";
       setInbox((l) => l.map((i) => (i.email.id === id ? { ...i, state: "error", error } : i)));
     } finally {
       busy.current = false;
     }
-  }, []);
+  }, [applyDraft]);
 
   // The agent watches the mailbox: while it is running, it picks up each new email in arrival order.
   useEffect(() => {
@@ -117,6 +157,13 @@ export default function IntakePage() {
     const t = setTimeout(() => processNext(inbox), 400); // short pause so the pickup is visible
     return () => clearTimeout(t);
   }, [running, me, inbox, processNext]);
+
+  // Selecting an email also opens the vendor record it is about.
+  function selectEmail(item: InboxItem) {
+    setSelected(item.email.id);
+    const vendorId = item.result?.draft?.vendorId;
+    if (vendorId) setRecordId(vendorId);
+  }
 
   function deliver(email: InboundEmail) {
     setInbox((l) => [{ email, state: "new" }, ...l]);
@@ -135,13 +182,18 @@ export default function IntakePage() {
     setNextSample(INITIAL_INBOX_COUNT);
     setSelected(SAMPLE_EMAILS[0].id);
     setReview({});
-    setCreated([]);
+    setHistory({});
+    setHighlight(null);
+    setRecordId("SUP-1001");
+    loadVendors();
   }
 
   function decide(draft: DraftRecord, state: ReviewState) {
     setReview((r) => ({ ...r, [draft.draftId]: state }));
-    if (state === "approved" && draft.kind === "new_vendor")
-      setCreated((c) => [...c, { id: `SUP-${1006 + c.length}`, name: draft.vendorName, from: draft.draftId }]);
+    if (state === "approved") {
+      const subject = inbox.find((i) => i.email.id === draft.sourceEmailId)?.email.subject ?? "";
+      applyDraft(draft, "approved", subject);
+    }
   }
 
   if (denied)
@@ -226,7 +278,7 @@ export default function IntakePage() {
             {inbox.map((i) => (
               <li key={i.email.id}>
                 <button
-                  onClick={() => setSelected(i.email.id)}
+                  onClick={() => selectEmail(i)}
                   className={`flex w-full flex-col gap-0.5 px-3 py-2 text-left text-sm ${selected === i.email.id ? "bg-indigo-50" : "hover:bg-slate-50"}`}
                 >
                   <span className="flex items-center justify-between gap-2">
@@ -283,7 +335,7 @@ export default function IntakePage() {
                     return (
                       <tr
                         key={draft.draftId}
-                        onClick={() => setSelected(item.email.id)}
+                        onClick={() => selectEmail(item)}
                         className={`cursor-pointer ${selected === item.email.id ? "bg-indigo-50" : "hover:bg-slate-50"}`}
                       >
                         <td className="px-3 py-1.5 font-mono text-xs">{draft.draftId}</td>
@@ -325,51 +377,16 @@ export default function IntakePage() {
             />
           )}
 
-          <details className="rounded-lg border border-slate-200 bg-white text-sm">
-            <summary className="cursor-pointer px-3 py-2 font-medium">
-              Active vendors ({vendors.length + created.length})
-            </summary>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500">
-                <tr>
-                  <th className="px-3 py-1.5 font-medium">ID</th>
-                  <th className="px-3 py-1.5 font-medium">Name</th>
-                  <th className="px-3 py-1.5 font-medium">Contact on file</th>
-                  <th className="px-3 py-1.5 font-medium">Terms</th>
-                  <th className="px-3 py-1.5 font-medium">Bank</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {vendors.map((v) => (
-                  <tr key={v.id}>
-                    <td className="px-3 py-1.5 font-mono text-xs">{v.id}</td>
-                    <td className="px-3 py-1.5">
-                      {v.name}
-                      {v.fraudWatch && (
-                        <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-900">Fraud watch</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-1.5 text-xs">{v.contactEmails.join(", ")}</td>
-                    <td className="px-3 py-1.5">{v.paymentTerms} · {v.paymentMethod}</td>
-                    <td className="px-3 py-1.5 text-xs">
-                      {v.bankName} ••••{v.accountLast4}
-                    </td>
-                  </tr>
-                ))}
-                {created.map((c) => (
-                  <tr key={c.id} className="bg-emerald-50">
-                    <td className="px-3 py-1.5 font-mono text-xs">{c.id}</td>
-                    <td className="px-3 py-1.5">
-                      {c.name} <span className="text-xs text-emerald-800">(new, from {c.from})</span>
-                    </td>
-                    <td className="px-3 py-1.5 text-xs" colSpan={3}>
-                      Created on approval
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
+          <VendorRecord
+            vendors={vendors}
+            recordId={recordId}
+            onPick={(id) => {
+              setRecordId(id);
+              setHighlight(null);
+            }}
+            highlight={highlight?.id === recordId ? highlight.fields : []}
+            history={history[recordId] ?? []}
+          />
         </section>
       </div>
     </div>
@@ -479,18 +496,132 @@ function ResultPanel({
               Approve {d.kind === "new_vendor" ? "and create vendor" : "changes"}
             </button>
           )}
-          {state !== "approved" && state !== "rejected" && (
+          {state !== "approved" && state !== "rejected" && state !== "auto_applied" && (
             <button onClick={() => onDecide(d, "rejected")} className="rounded border border-slate-300 px-3 py-1.5 hover:bg-slate-50">
               Reject
             </button>
           )}
           {state === "on_hold" && <span className="text-xs text-rose-800">Held: needs AP or Treasury review before anything changes.</span>}
-          {state === "approved" && <span className="text-xs text-emerald-800">Approved by AP. Demo only: no real system was changed.</span>}
+          {state === "approved" && <span className="text-xs text-emerald-800">Approved by AP and written to the vendor record.</span>}
+          {state === "auto_applied" && (
+            <span className="text-xs text-emerald-800">Written to the vendor record automatically. No AP action needed.</span>
+          )}
         </div>
       )}
       <p className="text-[11px] text-slate-400">
         {result.usage.input + result.usage.output} tokens
       </p>
+    </div>
+  );
+}
+
+const RECORD_SECTIONS: { title: string; fields: (keyof VendorFields)[] }[] = [
+  { title: "General", fields: ["legalName", "taxId"] },
+  { title: "Remit-to", fields: ["remitAddress"] },
+  { title: "Contact", fields: ["contactName", "contactEmail", "contactPhone"] },
+  { title: "Payment", fields: ["paymentTerms", "paymentMethod"] },
+  { title: "Bank", fields: ["bankName", "routingNumber", "accountNumber"] },
+];
+
+function VendorRecord({
+  vendors,
+  recordId,
+  onPick,
+  highlight,
+  history,
+}: {
+  vendors: VendorView[];
+  recordId: string;
+  onPick: (id: string) => void;
+  highlight: (keyof VendorFields)[];
+  history: LogEntry[];
+}) {
+  const v = vendors.find((x) => x.id === recordId);
+  const last = history[0];
+  const was = (f: keyof VendorFields) => last?.changes.find((c) => c.field === f)?.from;
+  return (
+    <div className="overflow-hidden rounded-lg border border-slate-300 bg-white text-sm shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-800 px-3 py-2 text-xs text-white">
+        <span className="font-semibold uppercase tracking-wide">Meridian ERP · Vendor record</span>
+        <select
+          value={recordId}
+          onChange={(e) => onPick(e.target.value)}
+          className="rounded bg-slate-700 px-2 py-1 text-xs text-white"
+        >
+          {vendors.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.id} · {x.record.legalName}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!v ? (
+        <p className="p-3 text-slate-500">Loading vendor master…</p>
+      ) : (
+        <div className="space-y-3 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-base font-semibold">{v.record.legalName}</span>
+            <span className="font-mono text-xs text-slate-500">{v.id}</span>
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-900">Active</span>
+            {v.fraudWatch && (
+              <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-900">Fraud watch</span>
+            )}
+            {highlight.length > 0 && (
+              <span className="rounded bg-yellow-100 px-1.5 py-0.5 text-[11px] font-medium text-yellow-900">
+                Updated {last?.at} · {last?.how === "auto" ? "by intake agent" : "approved by AP"}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {RECORD_SECTIONS.map((sec) => (
+              <fieldset key={sec.title} className="rounded border border-slate-200">
+                <legend className="ml-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{sec.title}</legend>
+                <dl className="divide-y divide-slate-100">
+                  {sec.fields.map((f) => {
+                    const hot = highlight.includes(f);
+                    return (
+                      <div key={f} className={`grid grid-cols-[8rem_1fr] gap-2 px-2 py-1.5 ${hot ? "bg-yellow-100" : ""}`}>
+                        <dt className="text-xs text-slate-500">{FIELD_LABELS[f]}</dt>
+                        <dd>
+                          {v.record[f] ?? <span className="text-xs italic text-slate-400">not on file</span>}
+                          {hot && was(f) && <span className="block text-[11px] text-slate-500">was {was(f)}</span>}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </fieldset>
+            ))}
+            <fieldset className="rounded border border-slate-200">
+              <legend className="ml-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Verification</legend>
+              <div className="grid grid-cols-[8rem_1fr] gap-2 px-2 py-1.5">
+                <span className="text-xs text-slate-500">Callback phone</span>
+                <span>
+                  {v.callbackPhone}
+                  <span className="block text-[11px] text-slate-500">Changed by AP only, never from an email</span>
+                </span>
+              </div>
+            </fieldset>
+          </div>
+          <div>
+            <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Change history</h4>
+            {history.length === 0 ? (
+              <p className="text-xs text-slate-400">No changes this session.</p>
+            ) : (
+              <ul className="space-y-1 text-xs">
+                {history.map((h, i) => (
+                  <li key={i} className="rounded bg-slate-50 px-2 py-1">
+                    <span className="font-medium">{h.at}</span> · {h.how === "auto" ? "Intake agent (automatic)" : "Approved by AP"} · from email &ldquo;{h.subject}&rdquo;
+                    {h.changes.length > 0 && (
+                      <span className="text-slate-600"> · {h.changes.map((c) => FIELD_LABELS[c.field]).join(", ")}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
