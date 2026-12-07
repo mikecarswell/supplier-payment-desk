@@ -3,34 +3,15 @@ import type { InboundEmail } from "./types";
 // The shared vendor-maintenance mailbox the intake agent watches.
 export const VENDOR_INBOX = "vendors@meridian-ap.example";
 
-// Demo emails. The first five load into the inbox; the rest arrive with "Simulate new email".
+// Demo emails, all supplier change requests except one payment question.
+// The first five load into the inbox; the rest arrive with "Simulate new email".
 export const SAMPLE_EMAILS: InboundEmail[] = [
-  {
-    id: "em-01",
-    from: "sara.lopez@meridianfoods.example",
-    fromName: "Sara Lopez (Purchasing)",
-    subject: "New vendor setup: Greenfield Produce Co",
-    receivedAt: "8:02 AM",
-    body: `Hi AP team,
-
-Please set up Greenfield Produce Co as a new vendor. We signed them for organic leafy greens for the Denver DC starting next month. Their details from the onboarding form:
-
-Legal name: Greenfield Produce Company LLC
-EIN: 84-3920117
-Remit to: 4410 Valley Farm Rd, Greeley, CO 80631
-AR contact: Maya Ortiz, maya.ortiz@greenfieldproduce.com, (970) 555-0193
-Terms: Net 30, paid by ACH
-Bank: Rocky Mountain Farm Credit, routing 102000021, account 7700412398
-
-W-9 is attached. Thanks!
-Sara`,
-  },
   {
     id: "em-02",
     from: "billing@brightlinelogistics.com",
     fromName: "Marcus Webb",
     subject: "Updated remit address and new AR contact",
-    receivedAt: "8:47 AM",
+    receivedAt: "8:02 AM",
     body: `Hello,
 
 Brightline Logistics has moved our finance office. Effective December 1, please send remittances to:
@@ -44,6 +25,20 @@ Also, Alicia Grant (alicia.grant@brightlinelogistics.com, 469-555-0122) is takin
 Regards,
 Marcus Webb
 Brightline Logistics`,
+  },
+  {
+    id: "em-09",
+    from: "j.chen@northwindpkg.com",
+    fromName: "Jenny Chen",
+    subject: "New AR contact for Northwind Packaging",
+    receivedAt: "8:40 AM",
+    body: `Hi Meridian AP,
+
+Please add Luis Ortega as our accounts receivable contact for remittance advices: luis.ortega@northwindpkg.com. Nothing else is changing on our account.
+
+Thanks,
+Jenny Chen
+Northwind Packaging Ltd`,
   },
   {
     id: "em-03",
@@ -98,6 +93,25 @@ Thanks,
 Northwind Packaging AR`,
   },
   {
+    id: "em-08",
+    from: "northwind.billing@gmail.com",
+    fromName: "Northwind Packaging Billing",
+    subject: "Bank account update - Northwind Packaging",
+    receivedAt: "11:41 AM",
+    body: `Hello,
+
+We are writing from our backup email while our company mail server is being migrated. Northwind Packaging Ltd has changed banks. Please update our ACH details for all open invoices, including INV-NW-2291:
+
+Bank: Great Lakes Digital Bank
+Routing: 072413829
+Account: 9100245563
+
+Please reply to this address to confirm once updated.
+
+Best regards,
+Northwind Packaging Billing Team`,
+  },
+  {
     id: "em-06",
     from: "ar@helixlab.io",
     fromName: "Priya Natarajan",
@@ -110,18 +124,6 @@ Per the renewed supply agreement our payment terms move from Net 60 to Net 45 fr
 Best,
 Priya Natarajan
 Helix Lab Instruments`,
-  },
-  {
-    id: "em-07",
-    from: "j.patel@meridianfoods.example",
-    fromName: "Jay Patel (Facilities)",
-    subject: "Please add Apex Pest Control as a vendor",
-    receivedAt: "12:20 PM",
-    body: `Hey AP,
-
-We're bringing on Apex Pest Control for the Aurora plant. Contact is Rob Mills, rob@apexpestco.com. They'll invoice monthly. Can you get them set up? I don't have their tax or bank info yet.
-
-Jay`,
   },
 ];
 

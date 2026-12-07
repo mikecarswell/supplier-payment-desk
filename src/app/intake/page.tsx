@@ -165,8 +165,8 @@ export default function IntakePage() {
         <div>
           <h1 className="text-2xl font-semibold">Vendor Intake Desk</h1>
           <p className="text-sm text-slate-600">
-            An agent watches {VENDOR_INBOX}, spots vendor setup and change requests, and drafts the record in the vendor
-            master. Nothing goes live until AP approves it.
+            An agent watches {VENDOR_INBOX}, spots supplier change requests (bank, remit-to, contacts, terms), checks
+            them against the vendor master, and drafts the update. Nothing changes until AP approves it.
           </p>
         </div>
         <div className="flex gap-4 text-sm">
