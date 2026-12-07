@@ -127,8 +127,8 @@ export default function Home() {
         </div>
         <div className="flex gap-4">
           {(!me.authEnabled || me.session?.isAdmin) && (
-            <Link href="/intake" className="text-sm font-medium text-indigo-700 underline">
-              Vendor intake desk
+            <Link href="/desk" className="text-sm font-medium text-indigo-700 underline">
+              Vendor update desk
             </Link>
           )}
           <Link href="/scorecard" className="text-sm font-medium text-indigo-700 underline">

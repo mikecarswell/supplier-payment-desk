@@ -11,7 +11,8 @@
     "eval": "tsx evals/run.mts",
     "scorecard": "tsx evals/scorecard.mts",
     "db:setup": "tsx scripts/db-setup.mts",
-    "test:db": "tsx scripts/db-security.test.mts"
+    "test:db": "tsx scripts/db-security.test.mts",
+    "db:intake": "tsx scripts/intake-db-setup.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

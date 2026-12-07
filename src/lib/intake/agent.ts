@@ -83,7 +83,11 @@ interface Extraction {
 let client: Anthropic | undefined;
 const getClient = () => (client ??= new Anthropic());
 
-export async function processEmail(email: InboundEmail): Promise<IntakeResult> {
+// Extra registered contacts per vendor id (lowercase emails), on top of the vendor master:
+// demo sender addresses from settings and contacts added by earlier approved changes.
+export type RegisteredContacts = Record<string, string[]>;
+
+export async function processEmail(email: InboundEmail, registered: RegisteredContacts = {}): Promise<IntakeResult> {
   const response = await getClient().beta.messages.create({
     model: MODEL,
     max_tokens: 4000,
@@ -107,7 +111,7 @@ export async function processEmail(email: InboundEmail): Promise<IntakeResult> {
   x.concerns = Array.isArray(x.concerns) ? x.concerns : [];
 
   if (x.kind === "new_vendor") return { ...newVendor(email, x), usage };
-  if (x.kind === "vendor_update") return { ...vendorUpdate(email, x), usage };
+  if (x.kind === "vendor_update") return { ...vendorUpdate(email, x, registered), usage };
   return {
     kind: "not_vendor_request",
     summary: x.summary,
@@ -157,10 +161,13 @@ function newVendor(email: InboundEmail, x: Extraction): Omit<IntakeResult, "usag
   return { kind: "new_vendor", summary: x.summary, checks, draft };
 }
 
-function vendorUpdate(email: InboundEmail, x: Extraction): Omit<IntakeResult, "usage"> {
+function vendorUpdate(email: InboundEmail, x: Extraction, registered: RegisteredContacts): Omit<IntakeResult, "usage"> {
   const checks: Check[] = [];
   const f = x.fields;
-  const vendor = findVendor(x.vendor_name, email.from);
+  const sender = email.from.toLowerCase();
+  const registeredFor = (id: string) => registered[id] ?? [];
+  const vendor =
+    suppliers.find((s) => registeredFor(s.id).includes(sender)) ?? findVendor(x.vendor_name, email.from);
 
   const changes: FieldChange[] = (Object.keys(f) as (keyof VendorFields)[])
     .map((field) => ({
@@ -178,8 +185,7 @@ function vendorUpdate(email: InboundEmail, x: Extraction): Omit<IntakeResult, "u
     hold = true;
   } else {
     checks.push({ level: "ok", text: `Matched to vendor ${vendor.name} (${vendor.id}).` });
-    const sender = email.from.toLowerCase();
-    if (vendor.contacts.some((c) => c.email === sender)) {
+    if (vendor.contacts.some((c) => c.email === sender) || registeredFor(vendor.id).includes(sender)) {
       checks.push({ level: "ok", text: `Sender ${sender} is a registered contact for this vendor.` });
     } else {
       hold = true;

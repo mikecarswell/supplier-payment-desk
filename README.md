@@ -108,6 +108,32 @@ Setup:
 3. In Supabase, **Authentication > URL Configuration**: set Site URL to your deployed URL and add `https://<your-app>/**` and `http://localhost:3000/**` as redirect URLs. The default email contains a sign-in link that lands on `/auth/callback`.
 4. Supabase's built-in email only delivers to your project's team members, and its templates can't be edited. For real suppliers, add your own SMTP under **Authentication > Emails > SMTP Settings**; then you can also add `{{ .Token }}` to the Magic Link and Confirm signup templates to send 6-digit codes, which the sign-in page also accepts.
 
+## Vendor update desk (real email)
+
+`/desk` (AP admins): suppliers email a change, the agent reads it, contact-only changes from a registered sender are applied, anything that moves money (bank, remit-to, terms) is emailed to an approver with Approve / Reject buttons, and suspicious requests are held. Every step is in the vendor's audit trail. `/approve/<token>` is the approver's page (single-use link, expires in 7 days, nothing changes until they confirm on the page).
+
+Setup:
+
+1. `npm run db:intake` creates the intake tables and loads the demo vendors. It does not touch other tables.
+2. Postmark (postmarkapp.com): create a server.
+   - **Inbound stream**: note the inbound address. Set the webhook URL to `https://postmark:<INTAKE_WEBHOOK_SECRET>@<your-app>/api/intake/inbound`.
+   - **Sender signature**: add the address approval emails come from and confirm it.
+   - **API tokens**: copy the Server API token.
+3. Optional: forward a friendly address (for example `vendors@yourdomain.com`) to the Postmark inbound address in your mail host. Do not change your domain's MX records.
+4. Environment variables (Vercel and `.env.local`):
+
+   | Variable | Value |
+   | --- | --- |
+   | `INTAKE_WEBHOOK_SECRET` | long random string, same as in the Postmark webhook URL |
+   | `INTAKE_ALLOWED_SENDERS` | comma-separated senders the agent will read; everything else is dropped |
+   | `INTAKE_REGISTERED_SENDERS` | demo senders registered as vendor contacts, `email=SUP-1001,...` |
+   | `INTAKE_APPROVER_EMAIL` / `INTAKE_APPROVER_NAME` | who receives approval emails, as shown in the audit trail |
+   | `POSTMARK_SERVER_TOKEN` | Postmark Server API token |
+   | `INTAKE_FROM_EMAIL` | the confirmed sender signature |
+   | `INTAKE_PUBLIC_BASE_URL` | the deployed URL, used in approval links |
+
+Without the Postmark settings the flow still works: the desk shows an "Open the approval page" link instead of sending the email, and its test buttons inject emails through the same pipeline.
+
 ## Deploy (Vercel)
 
 1. Push this repo to GitHub.

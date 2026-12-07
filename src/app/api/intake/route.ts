@@ -1,19 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { processEmail, vendorMaster } from "@/lib/intake/agent";
 import type { InboundEmail } from "@/lib/intake/types";
-import { authEnabled, getSession } from "@/lib/supabase/server";
+import { isIntakeAdmin as allowed } from "@/lib/intake/access";
 
 export const maxDuration = 60;
 
 const MAX_BODY_CHARS = 6000;
-
-// The intake desk is an internal AP view (it shows fraud watch and vendor master data),
-// so with sign-in on only admins may use it.
-async function allowed(): Promise<boolean> {
-  if (!authEnabled()) return true;
-  const session = await getSession();
-  return Boolean(session?.isAdmin);
-}
 
 export async function GET() {
   if (!(await allowed())) return Response.json({ error: "AP admins only." }, { status: 403 });

@@ -222,6 +222,9 @@ export default function IntakePage() {
           </p>
         </div>
         <div className="flex gap-4 text-sm">
+          <Link href="/desk" className="font-medium text-indigo-700 underline">
+            Live desk (real email)
+          </Link>
           <Link href="/" className="font-medium text-indigo-700 underline">
             Supplier inquiry agent
           </Link>
