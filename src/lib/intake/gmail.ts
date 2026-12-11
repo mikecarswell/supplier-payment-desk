@@ -7,7 +7,7 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { intakeConfig } from "./config";
 import { handleEmail } from "./pipeline";
-import { insertEmail } from "./store";
+import { insertEmail, unprocessedEmailId } from "./store";
 
 // Gmail label added to every email the desk has taken in, so it is never read twice (even after
 // a demo reset clears the stored emails). Visible in the inbox, which also helps on camera.
@@ -51,7 +51,7 @@ async function readNew(base: string): Promise<number> {
     logger: false,
   });
   await client.connect();
-  let taken = 0;
+  const ids: string[] = [];
   try {
     const lock = await client.getMailboxLock("INBOX");
     try {
@@ -67,32 +67,46 @@ async function readNew(base: string): Promise<number> {
       }
       if (wanted.length === 0) return 0;
 
-      const ids: string[] = [];
+      const stored: number[] = [];
       for await (const m of client.fetch(wanted, { source: true }, { uid: true })) {
         if (!m.source) continue;
         const mail = await simpleParser(m.source);
         const sender = mail.from?.value?.[0];
         const from = (sender?.address ?? "").toLowerCase();
         if (!cfg.allowedSenders.includes(from)) continue;
+        // The From header can be forged. Only trust it when the sending domain proved it (DMARC).
+        if (!dmarcPassed(String(mail.headers.get("authentication-results") ?? ""), from)) {
+          console.warn("Skipped an email that failed sender authentication", m.uid);
+          stored.push(m.uid); // label it so it is not checked again
+          continue;
+        }
         const body = (mail.text?.trim() || stripHtml(typeof mail.html === "string" ? mail.html : "")).slice(0, MAX_BODY_CHARS);
-        const id = await insertEmail(
-          { from, fromName: (sender?.name || from).slice(0, 200), subject: (mail.subject ?? "(no subject)").slice(0, 300), body },
-          mail.messageId ?? `gmail-uid-${m.uid}`,
-        );
+        const messageId = mail.messageId ?? `gmail-uid-${m.uid}`;
+        const id =
+          (await insertEmail(
+            { from, fromName: (sender?.name || from).slice(0, 200), subject: (mail.subject ?? "(no subject)").slice(0, 300), body },
+            messageId,
+          )) ?? (await unprocessedEmailId(messageId)); // stored earlier but never processed: retry it
         if (id) ids.push(id);
+        stored.push(m.uid);
       }
-      await client.messageFlagsAdd(wanted, [DONE_LABEL], { uid: true, useLabels: true });
-
-      // Run the agent on each new email. The desk keeps polling, so results show as they finish.
-      await Promise.all(ids.map((id) => handleEmail(id, base)));
-      taken = ids.length;
+      if (stored.length) await client.messageFlagsAdd(stored, [DONE_LABEL], { uid: true, useLabels: true });
     } finally {
       lock.release();
     }
   } finally {
     await client.logout().catch(() => {});
   }
-  return taken;
+  // Run the agent after the mailbox is closed. The desk keeps polling, so results show as they finish.
+  await Promise.all(ids.map((id) => handleEmail(id, base)));
+  return ids.length;
+}
+
+// True when the receiving server (Gmail) recorded dmarc=pass for the sender's domain.
+export function dmarcPassed(authResults: string, from: string): boolean {
+  const domain = from.split("@")[1] ?? "";
+  const m = authResults.toLowerCase().match(/dmarc=(\w+)[^;]*header\.from=([a-z0-9.-]+)/);
+  return !!m && m[1] === "pass" && m[2] === domain;
 }
 
 // Sends one email from the Gmail account. Returns true if Gmail accepted it.

@@ -71,7 +71,7 @@ const schema = {
   additionalProperties: false,
 };
 
-interface Extraction {
+export interface Extraction {
   kind: IntakeKind;
   summary: string;
   vendor_name: string;
@@ -161,7 +161,7 @@ function newVendor(email: InboundEmail, x: Extraction): Omit<IntakeResult, "usag
   return { kind: "new_vendor", summary: x.summary, checks, draft };
 }
 
-function vendorUpdate(email: InboundEmail, x: Extraction, registered: RegisteredContacts): Omit<IntakeResult, "usage"> {
+export function vendorUpdate(email: InboundEmail, x: Extraction, registered: RegisteredContacts): Omit<IntakeResult, "usage"> {
   const checks: Check[] = [];
   const f = x.fields;
   const sender = email.from.toLowerCase();
@@ -322,7 +322,7 @@ const looksAlike = (a: string, b: string) => {
   return ca.length >= 4 && cb.length >= 4 && (ca.includes(cb) || cb.includes(ca));
 };
 
-function clean(f: VendorFields): VendorFields {
+export function clean(f: VendorFields): VendorFields {
   const out: VendorFields = {};
   for (const [k, v] of Object.entries(f)) if (typeof v === "string" && v.trim()) out[k as keyof VendorFields] = v.trim();
   if (out.paymentMethod) {

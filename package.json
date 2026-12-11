@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx evals/guards.test.mts",
+    "test": "tsx evals/guards.test.mts && tsx evals/intake.test.mts",
     "eval": "tsx evals/run.mts",
     "scorecard": "tsx evals/scorecard.mts",
     "db:setup": "tsx scripts/db-setup.mts",

@@ -95,6 +95,12 @@ export async function insertEmail(e: Omit<InboundEmail, "id" | "receivedAt">, me
   return data.id;
 }
 
+// Id of an email already stored under this provider message id, if it was never processed.
+export async function unprocessedEmailId(messageId: string): Promise<string | null> {
+  const row = must(await db().from("intake_emails").select("id, state").eq("message_id", messageId).maybeSingle());
+  return row && row.state === "new" ? row.id : null;
+}
+
 export async function getEmail(id: string): Promise<StoredEmail | null> {
   const row = must(await db().from("intake_emails").select("*").eq("id", id).maybeSingle());
   return row ? toEmail(row) : null;

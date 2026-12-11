@@ -75,3 +75,13 @@ export async function sendApprovalEmail(a: ApprovalEmail): Promise<boolean> {
   }
   return true;
 }
+
+// Never throws: on any failure the desk shows the approval link instead.
+export async function trySendApprovalEmail(a: ApprovalEmail): Promise<boolean> {
+  try {
+    return await sendApprovalEmail(a);
+  } catch (e) {
+    console.error("Approval email failed", e instanceof Error ? e.message : e);
+    return false;
+  }
+}

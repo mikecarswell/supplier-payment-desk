@@ -140,8 +140,8 @@ export default function ApproveClient({ token }: { token: string }) {
               {req.decidedAt ? ` on ${new Date(req.decidedAt).toLocaleString()}` : ""}.
             </span>
           )}
-          <a href="/desk" className="mt-2 block font-semibold underline">
-            View the vendor record and audit trail →
+          <a href={`/erp?vendor=${req.vendorId}`} className="mt-2 block font-semibold underline">
+            Open the vendor record in the ERP →
           </a>
         </p>
       ) : req.expired ? (

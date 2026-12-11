@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { processEmail } from "./agent";
 import { intakeConfig } from "./config";
-import { sendApprovalEmail } from "./notify";
+import { trySendApprovalEmail } from "./notify";
 import {
   applyToVendor,
   audit,
@@ -106,7 +106,7 @@ async function route(
   });
   const link = `${cfg.publicBaseUrl || baseUrl}/approve/${token}`;
   const needsCallback = changes.some((c) => BANK_FIELDS.includes(c.field) || c.field === "remitAddress");
-  const sent = await sendApprovalEmail({
+  const sent = await trySendApprovalEmail({
     vendorName: draft.vendorName,
     vendorId,
     changes,
