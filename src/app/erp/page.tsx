@@ -122,7 +122,7 @@ export default function ErpPage() {
 
       <div className="flex">
         <aside className="hidden w-56 shrink-0 border-r border-slate-300 bg-white md:block">
-          <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vendor master</p>
+          <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vendor info</p>
           <ul>
             {state.vendors.map((v) => (
               <li key={v.id}>
@@ -139,7 +139,7 @@ export default function ErpPage() {
         </aside>
 
         <main className="flex-1 space-y-4 p-4">
-          <div className="text-xs text-slate-500">Payables › Vendors › {vendor.id}</div>
+          <div className="text-xs text-slate-500">Payables › Vendor info › {vendor.id}</div>
 
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-semibold">{vendor.record.legalName}</h1>
