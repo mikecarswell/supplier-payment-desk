@@ -21,6 +21,8 @@ export const intakeConfig = () => ({
   approverEmail: process.env.INTAKE_APPROVER_EMAIL ?? "",
   approverName: process.env.INTAKE_APPROVER_NAME || "AP Manager",
   postmarkToken: process.env.POSTMARK_SERVER_TOKEN ?? "",
+  // Google app password for INTAKE_FROM_EMAIL: read supplier mail and send approvals via Gmail.
+  gmailAppPassword: (process.env.GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, ""),
   fromEmail: process.env.INTAKE_FROM_EMAIL ?? "",
   publicBaseUrl: process.env.INTAKE_PUBLIC_BASE_URL ?? "",
 });

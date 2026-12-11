@@ -1,14 +1,19 @@
 import { after, connection } from "next/server";
 import { isIntakeAdmin } from "@/lib/intake/access";
+import { checkInbox } from "@/lib/intake/gmail";
 import { handleEmail } from "@/lib/intake/pipeline";
 import { insertEmail, liveState, resetDemo } from "@/lib/intake/store";
 
 export const maxDuration = 60;
 
 // Live intake desk state: vendor records, recent emails, change requests and the audit trail.
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   if (!(await isIntakeAdmin())) return Response.json({ error: "AP admins only." }, { status: 403 });
+  // While the desk is open, check the Gmail inbox for new supplier emails (throttled). Runs after
+  // the response, so new emails show up on the next poll.
+  const base = new URL(request.url).origin;
+  after(() => checkInbox(base));
   return Response.json(await liveState());
 }
 

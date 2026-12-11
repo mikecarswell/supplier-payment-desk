@@ -115,7 +115,10 @@ Setup:
 Setup:
 
 1. `npm run db:intake` creates the intake tables and loads the demo vendors. It does not touch other tables.
-2. Postmark (postmarkapp.com): create a server.
+2. Email, pick one route:
+   - **Gmail / Google Workspace (simplest):** turn on 2-step verification for the `INTAKE_FROM_EMAIL` account, create an app password (Google Account > Security > App passwords) and set it as `GMAIL_APP_PASSWORD`. While `/desk` is open it checks that inbox every few seconds, takes in emails from allowed senders (labeled "Supplier Intake" in Gmail so they are read once), and sends approval emails from that address.
+   - **Postmark:** steps below.
+   Postmark (postmarkapp.com): create a server.
    - **Inbound stream**: note the inbound address. Set the webhook URL to `https://postmark:<INTAKE_WEBHOOK_SECRET>@<your-app>/api/intake/inbound`.
    - **Sender signature**: add the address approval emails come from and confirm it.
    - **API tokens**: copy the Server API token.
@@ -128,11 +131,12 @@ Setup:
    | `INTAKE_ALLOWED_SENDERS` | comma-separated senders the agent will read; everything else is dropped |
    | `INTAKE_REGISTERED_SENDERS` | demo senders registered as vendor contacts, `email=SUP-1001,...` |
    | `INTAKE_APPROVER_EMAIL` / `INTAKE_APPROVER_NAME` | who receives approval emails, as shown in the audit trail |
+   | `GMAIL_APP_PASSWORD` | Google app password for `INTAKE_FROM_EMAIL` (Gmail route) |
    | `POSTMARK_SERVER_TOKEN` | Postmark Server API token |
-   | `INTAKE_FROM_EMAIL` | the confirmed sender signature |
+   | `INTAKE_FROM_EMAIL` | the inbox and sender address (Gmail route), or the confirmed Postmark sender signature |
    | `INTAKE_PUBLIC_BASE_URL` | the deployed URL, used in approval links |
 
-Without the Postmark settings the flow still works: the desk shows an "Open the approval page" link instead of sending the email, and its test buttons inject emails through the same pipeline.
+Without Gmail or Postmark settings the flow still works: the desk shows an "Open the approval page" link instead of sending the email, and its test buttons inject emails through the same pipeline.
 
 ## Deploy (Vercel)
 

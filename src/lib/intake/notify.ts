@@ -1,5 +1,6 @@
-// Sends the approval request email through Postmark.
+// Sends the approval request email through Gmail (app password) or Postmark.
 import { intakeConfig } from "./config";
+import { gmailEnabled, sendViaGmail } from "./gmail";
 import { FIELD_LABELS, type Check, type FieldChange } from "./types";
 
 const esc = (s: string) =>
@@ -53,6 +54,7 @@ Approve or reject: ${a.link}`;
 // live desk shows the approval link instead so the flow can still be tested.
 export async function sendApprovalEmail(a: ApprovalEmail): Promise<boolean> {
   const cfg = intakeConfig();
+  if (gmailEnabled() && cfg.approverEmail) return sendViaGmail({ to: cfg.approverEmail, ...approvalEmailContent(a) });
   if (!cfg.postmarkToken || !cfg.fromEmail || !cfg.approverEmail) return false;
   const { subject, html, text } = approvalEmailContent(a);
   const res = await fetch("https://api.postmarkapp.com/email", {
